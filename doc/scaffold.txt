@@ -208,6 +208,9 @@ Templates are plain Lua tables. Built-in ids:
   Python        `python-cli`, `python-fastapi`, `python-uv`
   Java          `java-maven`, `java-gradle`, `java-plain`
   Lua           `lua-cli`, `lua-nvim-plugin`
+  Rust          `rust-cli`, `rust-lib`
+  PHP           `php-cli`
+  Dart          `dart-cli`, `dart-flutter`
 
 `cpp-qt` asks for a UI toolkit: `widgets` (Qt Widgets) or `qml` (Qt Quick).
 `python-uv` asks for a project kind: `cli` or `fastapi`; it manages the
@@ -497,15 +500,18 @@ test.
   - Neovim 0.11+ required.
   - Installation supports pacman and apt only, with explicit package mappings.
   - Built-in templates are minimal starters; they do not install frameworks.
-  - The MVP ships 14 templates. Hono, Flask, Django, Spring Boot, and
-    Ninja-specific scaffolds are available through the extension API, not as
-    built-ins.
-  - Java Maven/Gradle templates require existing `mvn`/`gradle`.
+  - The built-in set covers 25 templates. Hono, Flask, Django, Spring Boot,
+    Laravel, and other framework scaffolds are available through the extension
+    API, not as built-ins.
+  - Java Maven/Gradle templates require existing `mvn`/`gradle`; `php-cli`
+    needs `php` and `composer`; Dart templates need `dart` (and `flutter` for
+    `dart-flutter`).
   - Runtime version extraction is heuristic.
   - Detection is bounded to the directory, its parents, and common `src/`
     source hints; it does not walk whole repositories. Only registered
-    languages are reported; `Cargo.toml`/`go.mod` become active after
-    registering `rust`/`go` through the extension API.
+    languages are reported (`Cargo.toml`, `composer.json`, and `pubspec.yaml`
+    are active for the built-in Rust, PHP, and Dart support; `go.mod` becomes
+    active after registering `go` through the extension API).
   - `.scaffold.lua` approval is per Neovim session.
   - Linux is the supported target; Windows package management is not handled.
   - Scaffold does not configure LSP clients, formatters, or debuggers.

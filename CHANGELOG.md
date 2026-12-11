@@ -8,6 +8,16 @@ All notable changes to Scaffold.nvim are documented here. The format follows
 
 ### Added
 
+- New language profiles: `rust` (Cargo), `php` (Composer, PHPUnit), and `dart`
+  (pub, Flutter).
+- New templates: `rust-cli`, `rust-lib` (edition 2021 or 2024), `php-cli`
+  (PSR-4 autoloading + PHPUnit), `dart-cli`, and `dart-flutter`.
+- Toolchain profiles, runtime detection, and pacman/apt install mappings for
+  `cargo`, `rustc`, `rustup`, `rustfmt`, `cargo-clippy`, `rust-analyzer`,
+  `php`, `composer`, `phpactor`, `dart`, and `flutter`.
+- Project detection and dependency/command heuristics for `Cargo.toml`,
+  `composer.json`, and `pubspec.yaml` (`pubspec.yaml` with a `flutter:` SDK
+  dependency resolves to Flutter).
 - C/C++ projects now ship editor hints so the language and the standard are
   known before the first build:
   - `compile_flags.txt`: `-std=c++17|20|23|26` (C++), `-std=c11|17|23` (C),

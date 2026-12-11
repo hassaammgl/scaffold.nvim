@@ -141,7 +141,7 @@ function M.check()
     report("warn", "No supported package manager detected (Scaffold supports pacman and apt)")
   end
 
-  local required = { "g++", "node", "python3", "java" }
+  local required = { "g++", "node", "python3", "java", "cargo", "php", "dart" }
   local found = 0
   for _, tool in ipairs(required) do
     if runtimes.is_available(tool) then

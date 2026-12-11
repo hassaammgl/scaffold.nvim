@@ -13,6 +13,9 @@ local BUILTIN_MODULES = {
   "scaffold.toolchains.python",
   "scaffold.toolchains.java",
   "scaffold.toolchains.lua",
+  "scaffold.toolchains.rust",
+  "scaffold.toolchains.php",
+  "scaffold.toolchains.dart",
 }
 
 M._profiles = {}
@@ -86,7 +89,7 @@ end
 function M.report(opts)
   local seen = {}
   local report = {}
-  for _, language in ipairs({ "cpp", "javascript", "typescript", "bun", "python", "java" }) do
+  for _, language in ipairs({ "cpp", "javascript", "typescript", "bun", "python", "java", "lua", "rust", "php", "dart" }) do
     local profile = M.get(language)
     if profile and not seen[profile] then
       seen[profile] = true

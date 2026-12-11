@@ -90,6 +90,21 @@ M.DEFAULTS = {
     run = { "cargo", "run" },
     clean = { "cargo", "clean" },
   },
+  composer = {
+    build = { "composer", "install" },
+    test = { "composer", "test" },
+  },
+  dart = {
+    build = { "dart", "compile", "exe", "bin/main.dart", "-o", "build/main" },
+    test = { "dart", "test" },
+    run = { "dart", "run" },
+  },
+  flutter = {
+    build = { "flutter", "build", "bundle" },
+    test = { "flutter", "test" },
+    run = { "flutter", "run" },
+    clean = { "flutter", "clean" },
+  },
   go = {
     build = { "go", "build", "./..." },
     test = { "go", "test", "./..." },
@@ -157,15 +172,27 @@ function M.detect_build_system(path, project)
   end
 
   local detection = detector.detect(path, { max_depth = 2 })
+  local detected = nil
   if detection then
     for _, candidate in ipairs(detection.candidates or {}) do
       if candidate.root == fs.normalize(path) and candidate.build_system then
-        return candidate.build_system
+        detected = candidate.build_system
+        break
       end
     end
-    if detection.build_system then
-      return detection.build_system
+    detected = detected or detection.build_system
+  end
+
+  -- `pubspec.yaml` is shared by Dart and Flutter projects; the declared SDK
+  -- dependency decides which tool builds it.
+  if detected == "dart" then
+    local pubspec = fs.read(fs.join(path, "pubspec.yaml")) or ""
+    if pubspec:find("flutter:", 1, true) or pubspec:find("sdk:%s*flutter") then
+      return "flutter"
     end
+  end
+  if detected then
+    return detected
   end
 
   if fs.is_file(fs.join(path, "pom.xml")) then
@@ -182,6 +209,14 @@ function M.detect_build_system(path, project)
     return "pip"
   elseif fs.is_file(fs.join(path, "Cargo.toml")) then
     return "cargo"
+  elseif fs.is_file(fs.join(path, "composer.json")) then
+    return "composer"
+  elseif fs.is_file(fs.join(path, "pubspec.yaml")) then
+    local pubspec = fs.read(fs.join(path, "pubspec.yaml")) or ""
+    if pubspec:find("flutter:", 1, true) or pubspec:find("sdk:%s*flutter") then
+      return "flutter"
+    end
+    return "dart"
   elseif fs.is_file(fs.join(path, "go.mod")) then
     return "go"
   end

@@ -30,6 +30,8 @@ M.MARKERS = {
   { file = "build.gradle.kts", candidates = { { language = "java", build_system = "gradle", confidence = 0.95 } } },
   { file = "settings.gradle", candidates = { { language = "java", build_system = "gradle", confidence = 0.8 } } },
   { file = "Cargo.toml", candidates = { { language = "rust", build_system = "cargo", confidence = 0.95 } } },
+  { file = "composer.json", candidates = { { language = "php", build_system = "composer", confidence = 0.95 } } },
+  { file = "pubspec.yaml", candidates = { { language = "dart", build_system = "dart", confidence = 0.95 } } },
   { file = "go.mod", candidates = { { language = "go", build_system = "go", confidence = 0.95 } } },
 }
 
@@ -48,6 +50,9 @@ local EXTENSION_LANGUAGES = {
   js = "javascript",
   jsx = "javascript",
   java = "java",
+  rs = "rust",
+  php = "php",
+  dart = "dart",
 }
 
 local function add_candidate(candidates, candidate, root, marker)

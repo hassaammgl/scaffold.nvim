@@ -14,6 +14,9 @@ local BUILTINS = {
   "scaffold.languages.python",
   "scaffold.languages.java",
   "scaffold.languages.lua",
+  "scaffold.languages.rust",
+  "scaffold.languages.php",
+  "scaffold.languages.dart",
 }
 
 M._builtins_loaded = false

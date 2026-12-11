@@ -13,7 +13,7 @@ H.test("custom languages can be registered and used", function()
 
   local language, err = scaffold.register_language(language_id, {
     name = "Rust (test)",
-    extensions = { "rs" },
+    extensions = { "rsi" },
     runtimes = { "rustc", "cargo" },
     build_systems = { "cargo" },
     templates = { template_id },
@@ -21,7 +21,7 @@ H.test("custom languages can be registered and used", function()
   })
   H.ok(language, err)
   H.ok(languages.exists(language_id))
-  H.eq(languages.by_extension("main.rs").id, language_id)
+  H.eq(languages.by_extension("main.rsi").id, language_id)
 
   local template, template_err = scaffold.register_template({
     id = template_id,

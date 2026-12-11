@@ -22,6 +22,9 @@ local BUILTIN_MODULES = {
   "scaffold.templates.raylib",
   "scaffold.templates.python_uv",
   "scaffold.templates.lua",
+  "scaffold.templates.rust",
+  "scaffold.templates.php",
+  "scaffold.templates.dart",
 }
 
 local function is_string_map(value)

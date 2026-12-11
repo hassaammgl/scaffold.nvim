@@ -36,12 +36,15 @@ end
 function M.runtimes(opts)
   opts = opts or {}
   local detected = runtimes.detect(runtimes.tool_names(), { refresh = opts.refresh == true })
-  local order = { "c", "js", "python", "java", "vcs" }
+  local order = { "c", "js", "python", "java", "rust", "php", "dart", "vcs" }
   local names = {
     c = "C / C++",
     js = "JavaScript / TypeScript",
     python = "Python",
     java = "Java",
+    rust = "Rust",
+    php = "PHP",
+    dart = "Dart / Flutter",
     vcs = "Version control",
   }
 

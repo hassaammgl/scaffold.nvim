@@ -69,6 +69,20 @@ M.TOOLS = {
   gradle = { label = "Gradle", cmd = "gradle", args = { "--version" }, category = "java" },
   jdtls = { label = "JDTLS", cmd = "jdtls", args = { "--version" }, category = "java" },
 
+  rustc = { label = "rustc", cmd = "rustc", args = { "--version" }, category = "rust" },
+  cargo = { label = "Cargo", cmd = "cargo", args = { "--version" }, category = "rust" },
+  rustup = { label = "rustup", cmd = "rustup", args = { "--version" }, category = "rust" },
+  rustfmt = { label = "rustfmt", cmd = "rustfmt", args = { "--version" }, category = "rust" },
+  ["cargo-clippy"] = { label = "Clippy", cmd = "cargo-clippy", args = { "--version" }, category = "rust" },
+  ["rust-analyzer"] = { label = "rust-analyzer", cmd = "rust-analyzer", args = { "--version" }, category = "rust" },
+
+  php = { label = "PHP", cmd = "php", args = { "--version" }, category = "php" },
+  composer = { label = "Composer", cmd = "composer", args = { "--version", "--no-ansi" }, category = "php" },
+  phpactor = { label = "phpactor", cmd = "phpactor", args = { "--version" }, category = "php" },
+
+  dart = { label = "Dart", cmd = "dart", args = { "--version" }, category = "dart" },
+  flutter = { label = "Flutter", cmd = "flutter", args = { "--version", "--suppress-analytics" }, category = "dart" },
+
   git = { label = "Git", cmd = "git", args = { "--version" }, category = "vcs" },
 }
 

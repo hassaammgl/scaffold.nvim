@@ -152,6 +152,27 @@ function M.plan(project, opts)
       kind = "resolve",
       requires_tool = "gradle",
     })
+  elseif fs.is_file(fs.join(path, "composer.json")) then
+    add({
+      id = "composer-install",
+      label = "Install PHP dependencies with Composer",
+      argv = { "composer", "install" },
+      kind = "install",
+      requires_tool = "composer",
+    })
+  elseif fs.is_file(fs.join(path, "pubspec.yaml")) then
+    local pubspec = fs.read(fs.join(path, "pubspec.yaml")) or ""
+    local tool = "dart"
+    if pubspec:find("flutter:", 1, true) or pubspec:find("sdk:%s*flutter") then
+      tool = "flutter"
+    end
+    add({
+      id = "dart-pub-get",
+      label = ("Fetch Dart packages with %s pub get"):format(tool),
+      argv = { tool, "pub", "get" },
+      kind = "resolve",
+      requires_tool = tool,
+    })
   elseif build_system == "cargo" then
     add({
       id = "cargo-fetch",

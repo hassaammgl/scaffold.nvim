@@ -114,6 +114,33 @@ H.test("Makefile projects resolve make commands", function()
   H.rmrf(base)
 end)
 
+H.test("Rust, PHP, and Dart build systems resolve from their markers", function()
+  local base, projects = H.fresh()
+
+  local rust_path = projects .. "/raw-rust"
+  H.mkdir(rust_path)
+  H.write(rust_path .. "/Cargo.toml", '[package]\nname = "raw-rust"\n')
+  H.write(rust_path .. "/src/main.rs", "fn main() {}\n")
+  H.eq(build.detect_build_system(rust_path), "cargo")
+
+  local php_path = projects .. "/raw-php"
+  H.mkdir(php_path)
+  H.write(php_path .. "/composer.json", "{}")
+  H.eq(build.detect_build_system(php_path), "composer")
+
+  local dart_path = projects .. "/raw-dart"
+  H.mkdir(dart_path)
+  H.write(dart_path .. "/pubspec.yaml", "name: raw_dart\nenvironment:\n  sdk: ^3.5.0\n")
+  H.eq(build.detect_build_system(dart_path), "dart")
+
+  local flutter_path = projects .. "/raw-flutter"
+  H.mkdir(flutter_path)
+  H.write(flutter_path .. "/pubspec.yaml", "name: raw_flutter\ndependencies:\n  flutter:\n    sdk: flutter\n")
+  H.eq(build.detect_build_system(flutter_path), "flutter")
+
+  H.rmrf(base)
+end)
+
 H.test("unknown project kinds fail cleanly", function()
   local base, projects = H.fresh()
   local record = create_cpp(projects, "unknown-kind")

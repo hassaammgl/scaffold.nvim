@@ -53,7 +53,8 @@ nvim --clean --cmd 'set rtp^=/path/to/scaffold.nvim' -c 'Scaffold'
 ## Quick start
 
 1. `:ScaffoldCreate`
-2. Choose a language (C, C++, JavaScript, TypeScript, Bun, Python, Java).
+2. Choose a language (C, C++, JavaScript, TypeScript, Bun, Python, Java, Lua,
+   Rust, PHP, Dart).
 3. Choose a project type/template.
 4. Choose a runtime, package manager, or build system when the template offers
    more than one.
@@ -171,6 +172,9 @@ Built-in templates are declarative and versioned.
 | Python | `python-cli`, `python-fastapi`, `python-uv` |
 | Java | `java-maven`, `java-gradle`, `java-plain` |
 | Lua | `lua-cli`, `lua-nvim-plugin` |
+| Rust | `rust-cli`, `rust-lib` |
+| PHP | `php-cli` |
+| Dart | `dart-cli`, `dart-flutter` |
 
 C++ templates support C++17/20/23/26, console or library layouts, Qt 6
 (Widgets or Qt Quick/QML) and raylib. Lua templates cover a plain CLI script and
@@ -181,12 +185,17 @@ managers where applicable. Python templates use a `src/` layout and do not
 create a virtual environment automatically; `python-uv` adds a root `main.py`
 that imports the generated package and uses `uv sync` for the environment.
 Java Maven/Gradle templates expect
-`mvn`/`gradle`; `java-plain` needs `javac` and `java`.
+`mvn`/`gradle`; `java-plain` needs `javac` and `java`. Rust templates use
+Cargo (edition 2021 or 2024). `php-cli` sets up Composer autoloading and
+PHPUnit. `dart-cli` uses `dart pub` and `dart test`; `dart-flutter` is a
+minimal Flutter counter app.
 
 Runtime detection recognizes: `gcc`, `g++`, `clang`, `clang++`, `clangd`,
 `make`, `cmake`, `ninja`, `gdb`, `node`, `npm`, `pnpm`, `yarn`, `bun`, `tsc`,
 `python3`, `pip`, `pipx`, `ruff`, `basedpyright`, `pytest`, `java`, `javac`,
-`mvn`, `gradle`, `jdtls`, and `git`.
+`mvn`, `gradle`, `jdtls`, `lua`, `luajit`, `luarocks`, `cargo`, `rustc`,
+`rustup`, `rustfmt`, `cargo-clippy`, `rust-analyzer`, `php`, `composer`,
+`phpactor`, `dart`, `flutter`, and `git`.
 
 Scaffold never starts a language server to check whether it is installed. Version
 checks are executed only when a status screen or API call asks for them, and
@@ -203,7 +212,8 @@ Command resolution is deterministic:
 3. Commands recorded in the registry when the project was created.
 4. The template's commands, re-rendered with stored options.
 5. Build-system heuristics (`CMakeLists.txt`, `Makefile`, `package.json`,
-   `pyproject.toml`, `pom.xml`, `build.gradle`, `Cargo.toml`, `go.mod`, ...).
+   `pyproject.toml`, `pom.xml`, `build.gradle`, `Cargo.toml`,
+   `composer.json`, `pubspec.yaml`, `go.mod`, ...).
 
 Commands always run as argv arrays with an explicit working directory. Nothing
 is passed through a shell. Long-running commands run in a terminal buffer and
