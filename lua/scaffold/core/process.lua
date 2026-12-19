@@ -34,6 +34,33 @@ function M.which(name)
   return path
 end
 
+local function is_absolute(path)
+  return path:match("^/") ~= nil or path:match("^%a:[/\\]") ~= nil
+end
+
+-- Check the first argument before handing argv to vim.system/termopen so a
+-- missing tool produces a readable error instead of a raw ENOENT. Relative
+-- paths are resolved against the command's working directory.
+local function command_available(argv, cwd)
+  local name = type(argv) == "table" and argv[1] or nil
+  if type(name) ~= "string" or name == "" then
+    return false
+  end
+  if name:find("/", 1, true) or name:find("\\", 1, true) then
+    local path = name
+    if not is_absolute(path) then
+      path = fs.join(cwd or vim.uv.cwd(), path)
+    end
+    return vim.fn.executable(path) == 1
+  end
+  return M.executable(name)
+end
+
+local function command_missing(argv)
+  local name = type(argv) == "table" and argv[1] or nil
+  return ("command not found: %s"):format(tostring(name))
+end
+
 -- vim.system/jobstart treat env tables as a complete environment on some
 -- Neovim versions, so always merge with the current environment.
 local function merged_env(env)
@@ -57,6 +84,9 @@ function M.run_sync(argv, opts)
   end
   if opts.cwd ~= nil and not fs.is_dir(opts.cwd) then
     return nil, "working directory does not exist: " .. tostring(opts.cwd)
+  end
+  if not command_available(argv, opts.cwd) then
+    return nil, command_missing(argv)
   end
 
   local request = {
@@ -195,6 +225,9 @@ function M.terminal(argv, opts)
   if opts.cwd ~= nil and not fs.is_dir(opts.cwd) then
     return nil, "working directory does not exist: " .. tostring(opts.cwd)
   end
+  if not command_available(argv, opts.cwd) then
+    return nil, command_missing(argv)
+  end
 
   local label = opts.label or "command"
   local buffer, win, mode = M.command_window(label, opts)
@@ -316,6 +349,9 @@ function M.captured(argv, opts, on_exit)
   end
   if opts.cwd ~= nil and not fs.is_dir(opts.cwd) then
     return nil, "working directory does not exist: " .. tostring(opts.cwd)
+  end
+  if not command_available(argv, opts.cwd) then
+    return nil, command_missing(argv)
   end
 
   local buf = opts.buf

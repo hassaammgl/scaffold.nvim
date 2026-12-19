@@ -263,4 +263,48 @@ function M.python_lsp_before_init(_, config)
 	end
 end
 
+-- Java / JDTLS helpers ----------------------------------------------------
+
+function M.java_lsp_config(path, opts)
+	return require("scaffold.core.java_lsp").config(path, opts)
+end
+
+function M.java_lsp_before_init(_, config)
+	return require("scaffold.core.java_lsp").before_init(nil, config)
+end
+
+function M.java_lsp_workspace(path)
+	return require("scaffold.core.java_lsp").workspace_dir(path)
+end
+
+-- Code-item generators -----------------------------------------------------
+
+function M.generator_kinds(language)
+	return require("scaffold.core.generator").kinds(language)
+end
+
+function M.plan_item(language, kind, name, opts)
+	return require("scaffold.core.generator").plan(language, kind, name, opts)
+end
+
+function M.generate_item(language, kind, name, opts)
+	return require("scaffold.core.generator").generate(language, kind, name, opts)
+end
+
+function M.find_tests(opts)
+	return require("scaffold.core.test_files").discover(opts and opts.project, opts)
+end
+
+function M.debug_command(opts)
+	return require("scaffold.managers.debug").resolve(opts)
+end
+
+function M.format_file(opts)
+	return require("scaffold.managers.format").execute(opts)
+end
+
+function M.lsp_config(language, path, opts)
+	return require("scaffold.core.lsp").config(language, path, opts)
+end
+
 return M

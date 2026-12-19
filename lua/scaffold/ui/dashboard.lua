@@ -112,6 +112,13 @@ local function build_items()
         require("scaffold.ui.wizard").create()
       end,
     },
+    {
+      label = "New code item",
+      detail = "package/module/class/interface/test for built-in languages",
+      action = function()
+        require("scaffold.ui.generate").run()
+      end,
+    },
     { label = "Browse templates", detail = "inspect what Scaffold can generate", action = screens.browse_templates },
     { section = "Development" },
     {
@@ -133,6 +140,27 @@ local function build_items()
       detail = project_label(),
       action = function()
         test_manager.execute({})
+      end,
+    },
+    {
+      label = "Test explorer",
+      detail = "run all tests or a single test file",
+      action = function()
+        require("scaffold.ui.test_explorer").open()
+      end,
+    },
+    {
+      label = "Debug",
+      detail = "CLI debugger for supported languages",
+      action = function()
+        require("scaffold.managers.debug").execute({})
+      end,
+    },
+    {
+      label = "Format file",
+      detail = "use the detected formatter for the current file",
+      action = function()
+        require("scaffold.managers.format").execute({})
       end,
     },
     {
@@ -164,12 +192,16 @@ local HELP_LINES = {
   "Commands",
   "  :Scaffold             dashboard",
   "  :ScaffoldCreate       project wizard",
+  "  :ScaffoldNew          new code item",
   "  :ScaffoldOpen         open a project",
   "  :ScaffoldRecent       recent projects",
   "  :ScaffoldDetect       detect project markers",
   "  :ScaffoldBuild        build",
   "  :ScaffoldRun          run",
   "  :ScaffoldTest         test",
+  "  :ScaffoldTestExplorer test file picker",
+  "  :ScaffoldDebug        debug",
+  "  :ScaffoldFormat       format the current file",
   "  :ScaffoldClean        clean",
   "  :ScaffoldTools        runtime/tool status",
   "  :ScaffoldDoctor       health check",

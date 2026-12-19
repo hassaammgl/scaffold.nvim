@@ -11,6 +11,8 @@ end
 
 M.dashboard = lazy("scaffold.ui.dashboard", "open")
 M.create = lazy("scaffold.ui.wizard", "create")
+M.generate = lazy("scaffold.ui.generate", "run")
+M.test_explorer = lazy("scaffold.ui.test_explorer", "open")
 M.runtimes = lazy("scaffold.ui.screens", "runtimes")
 M.toolchains = lazy("scaffold.ui.screens", "toolchains")
 M.templates = lazy("scaffold.ui.screens", "templates")

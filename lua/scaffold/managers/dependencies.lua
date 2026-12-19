@@ -9,6 +9,7 @@ local python_env = require("scaffold.core.python_env")
 local process = require("scaffold.core.process")
 local project_mod = require("scaffold.core.project")
 local build = require("scaffold.managers.build")
+local runtimes = require("scaffold.runtimes")
 local toolchains = require("scaffold.toolchains")
 local utils = require("scaffold.utils")
 
@@ -58,10 +59,39 @@ function M.plan(project, opts)
   local operations = {}
   local notes = {}
   local missing = {}
+  local missing_ids = {}
   local build_system = build.detect_build_system(path, project)
+
+  local function add_missing_tool(tool)
+    if missing_ids[tool] then
+      return nil
+    end
+    missing_ids[tool] = true
+    local definition = runtimes.tools[tool]
+    local label = definition and definition.label or tool
+    missing[#missing + 1] = {
+      id = tool,
+      label = label,
+      group = "Dependencies",
+    }
+    return label
+  end
+
+  local function note_missing_tool(tool, purpose)
+    local label = add_missing_tool(tool)
+    if not label then
+      return
+    end
+    notes[#notes + 1] = ("%s is required for '%s' but was not found on PATH. Use :ScaffoldInstall %s, then retry.")
+      :format(label, purpose, tool)
+  end
 
   local function add(operation)
     operation.cwd = path
+    if operation.requires_tool and not process.executable(operation.requires_tool) then
+      note_missing_tool(operation.requires_tool, operation.label)
+      return
+    end
     operations[#operations + 1] = operation
   end
 
@@ -91,13 +121,17 @@ function M.plan(project, opts)
           requires_tool = "uv",
         })
       else
-        notes[#notes + 1] = "This is a uv project, but uv is not installed. Install uv, then run `uv sync`."
+        if add_missing_tool("uv") then
+          notes[#notes + 1] = "This is a uv project, but uv is not installed. Install uv, then run `uv sync`."
+        end
       end
     else
       local runtime = python_runtime(project)
       local venv = fs.join(path, ".venv")
       local venv_exists = fs.is_dir(venv)
+      local will_create_venv = false
       if not venv_exists then
+        local before = #operations
         add({
           id = "python-venv",
           label = "Create virtual environment (.venv)",
@@ -105,6 +139,7 @@ function M.plan(project, opts)
           kind = "venv",
           requires_tool = runtime,
         })
+        will_create_venv = #operations > before
       end
 
       local pip_prefix
@@ -129,10 +164,10 @@ function M.plan(project, opts)
           label = "Install Python project dependencies",
           argv = pip_argv,
           kind = "install",
-          requires_tool = "pip",
+          requires_tool = venv_exists and nil or runtime,
         })
       end
-      if not venv_exists then
+      if will_create_venv then
         notes[#notes + 1] = "A virtual environment will be created first; dependency installation uses it."
       end
     end
@@ -201,7 +236,8 @@ function M.plan(project, opts)
     if status then
       for _, group in ipairs(status.groups or {}) do
         for _, tool in ipairs(group.tools or {}) do
-          if tool.required and not tool.found then
+          if tool.required and not tool.found and not missing_ids[tool.id] then
+            missing_ids[tool.id] = true
             missing[#missing + 1] = {
               id = tool.id,
               label = tool.label,
@@ -309,6 +345,14 @@ function M.install(project, opts)
     local message = "Scaffold: no dependency commands detected."
     if #plan.notes > 0 then
       message = message .. " " .. table.concat(plan.notes, " ")
+    end
+    if #plan.missing > 0 then
+      local names = {}
+      for _, tool in ipairs(plan.missing) do
+        names[#names + 1] = tool.id or tool.label or "?"
+      end
+      utils.warn(message)
+      return nil, "missing required tool(s): " .. table.concat(names, ", ")
     end
     utils.notify(message)
     return nil, "nothing to do"

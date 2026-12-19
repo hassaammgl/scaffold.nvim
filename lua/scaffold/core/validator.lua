@@ -8,6 +8,68 @@ local fs = require("scaffold.core.filesystem")
 
 local M = {}
 
+local JAVA_KEYWORDS = {
+  ["abstract"] = true,
+  ["assert"] = true,
+  ["boolean"] = true,
+  ["break"] = true,
+  ["byte"] = true,
+  ["case"] = true,
+  ["catch"] = true,
+  ["char"] = true,
+  ["class"] = true,
+  ["const"] = true,
+  ["continue"] = true,
+  ["default"] = true,
+  ["do"] = true,
+  ["double"] = true,
+  ["else"] = true,
+  ["enum"] = true,
+  ["extends"] = true,
+  ["final"] = true,
+  ["finally"] = true,
+  ["float"] = true,
+  ["for"] = true,
+  ["goto"] = true,
+  ["if"] = true,
+  ["implements"] = true,
+  ["import"] = true,
+  ["instanceof"] = true,
+  ["int"] = true,
+  ["interface"] = true,
+  ["long"] = true,
+  ["native"] = true,
+  ["new"] = true,
+  ["package"] = true,
+  ["private"] = true,
+  ["protected"] = true,
+  ["public"] = true,
+  ["return"] = true,
+  ["short"] = true,
+  ["static"] = true,
+  ["strictfp"] = true,
+  ["super"] = true,
+  ["switch"] = true,
+  ["synchronized"] = true,
+  ["this"] = true,
+  ["throw"] = true,
+  ["throws"] = true,
+  ["transient"] = true,
+  ["try"] = true,
+  ["void"] = true,
+  ["volatile"] = true,
+  ["while"] = true,
+  ["true"] = true,
+  ["false"] = true,
+  ["null"] = true,
+  ["_"] = true,
+  ["record"] = true,
+  ["sealed"] = true,
+  ["permits"] = true,
+  ["var"] = true,
+  ["yield"] = true,
+}
+
 local function is_absolute(path)
   return path:match("^/") ~= nil or path:match("^%a:[/\\]") ~= nil
 end
@@ -155,6 +217,40 @@ function M.command(argv)
     end
   end
   return true
+end
+
+function M.java_identifier(value)
+  if type(value) ~= "string" or value == "" then
+    return nil, "invalid Java identifier: " .. tostring(value)
+  end
+  if not value:match("^[A-Za-z_$][A-Za-z0-9_$]*$") or JAVA_KEYWORDS[value] then
+    return nil, "invalid Java identifier: " .. value
+  end
+  return true, value
+end
+
+-- opts.allow_empty permits the default package (empty string).
+function M.java_package(value, opts)
+  opts = opts or {}
+  if type(value) ~= "string" then
+    return nil, "package name must be a string"
+  end
+  value = utils.trim(value)
+  if value == "" then
+    if opts.allow_empty then
+      return true, ""
+    end
+    return nil, "package name is required"
+  end
+  if value:sub(1, 1) == "." or value:sub(-1) == "." or value:find("..", 1, true) then
+    return nil, "invalid Java package: " .. value
+  end
+  for segment in value:gmatch("[^%.]+") do
+    if not M.java_identifier(segment) then
+      return nil, "invalid Java package segment: " .. segment
+    end
+  end
+  return true, value
 end
 
 function M.language_id(id)

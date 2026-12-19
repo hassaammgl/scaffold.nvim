@@ -44,6 +44,15 @@ function M.context(template, values)
       ctx["selected_" .. key] = value
     end
   end
+
+  -- Java-style package names map directly onto source directories.
+  if type(ctx.package) == "string" then
+    ctx.package = utils.trim(ctx.package)
+    ctx.selected_package = ctx.package
+    if ctx.package ~= "" then
+      ctx.package_path = ctx.package:gsub("%.", "/")
+    end
+  end
   return ctx
 end
 

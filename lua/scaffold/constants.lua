@@ -38,11 +38,15 @@ M.RESERVED_NAMES = {
 M.COMMAND_NAMES = {
   "Scaffold",
   "ScaffoldCreate",
+  "ScaffoldNew",
   "ScaffoldOpen",
   "ScaffoldRecent",
   "ScaffoldDetect",
   "ScaffoldBuild",
   "ScaffoldTest",
+  "ScaffoldTestExplorer",
+  "ScaffoldDebug",
+  "ScaffoldFormat",
   "ScaffoldRun",
   "ScaffoldClean",
   "ScaffoldTools",
@@ -50,6 +54,7 @@ M.COMMAND_NAMES = {
   "ScaffoldInstall",
   "ScaffoldTemplates",
   "ScaffoldRemove",
+  "ScaffoldRepair",
   "ScaffoldCancel",
 }
 

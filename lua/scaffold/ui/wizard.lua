@@ -52,6 +52,13 @@ local function choose_option(name, definition)
     if definition.required and utils.trim(value) == "" then
       return nil, label .. " is required"
     end
+    if type(definition.validate) == "function" then
+      local ok, result = definition.validate(value)
+      if not ok then
+        return nil, result
+      end
+      return true, result ~= nil and result or value
+    end
     return true, value
   end)
 end

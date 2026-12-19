@@ -22,12 +22,14 @@ CONTENTS                                                     *scaffold-contents*
   5. Templates ........................... |scaffold-templates|
   6. Project configuration ............... |scaffold-project-config|
   7. Command resolution .................. |scaffold-command-resolution|
-  8. Extending Scaffold ..................... |scaffold-extending|
-  9. Lua API ............................. |scaffold-api|
- 10. Security ............................ |scaffold-security|
- 11. Health check ........................ |scaffold-health|
- 12. Testing ............................. |scaffold-testing|
- 13. Limitations ......................... |scaffold-limitations|
+  8. Code generation ..................... |scaffold-codegen|
+  9. IDE workflows ....................... |scaffold-ide-workflows|
+ 10. Extending Scaffold ..................... |scaffold-extending|
+ 11. Lua API ............................. |scaffold-api|
+ 12. Security ............................ |scaffold-security|
+ 13. Health check ........................ |scaffold-health|
+ 14. Testing ............................. |scaffold-testing|
+ 15. Limitations ......................... |scaffold-limitations|
 
 ==============================================================================
 1. INSTALLATION                                         *scaffold-installation*
@@ -59,8 +61,9 @@ overwritten. Dependency install commands are printed, never executed.
 `:Scaffold` opens the dashboard:
 
   Projects       Open, Recent, Search, Current
-  Create         New project, Browse templates
-  Development    Build, Run, Test, Clean, Dependencies, Running commands
+  Create         New project, New code item, Browse templates
+  Development    Build, Run, Test, Test explorer, Debug, Format, Clean,
+                 Dependencies, Running commands
   Environment    Runtimes, Toolchains, Doctor
   Settings       Registry and paths, Unregister project
 
@@ -77,6 +80,26 @@ Other floating screens use `q` to close; some add `r` (refresh) or `i`
 :ScaffoldCreate                                             *:ScaffoldCreate*
   Open the project creation wizard.
 
+:ScaffoldNew [language] [kind] [name]                         *:ScaffoldNew*
+  Generate a code item for any built-in language inside the current project.
+  With no arguments, detect the language from the current buffer/project
+  (prompting when ambiguous), then prompt for kind and name. Kinds:
+    C           header, source
+    C++         class, struct, interface, enum, header, source
+    Java        package, class, interface, enum, record, annotation, test
+    JavaScript  module, class, function, test
+    TypeScript  module, class, interface, type, test
+    Bun         module, class, interface, test
+    Python      package, module, class, test
+    Lua         module, test
+    Rust        module, struct, enum, trait, test
+    PHP         class, interface, enum, trait, test
+    Dart        class, enum, mixin, test
+  Examples: `:ScaffoldNew java class myapp.Greeter`,
+  `:ScaffoldNew python class models.User`,
+  `:ScaffoldNew cpp class app::Widget`. Existing files are never
+  overwritten. See |scaffold-codegen|.
+
 :ScaffoldOpen [{project-or-directory}]                         *:ScaffoldOpen*
   Open a registered project or directory: change Neovim's cwd and update
   `last_opened`. Without an argument, pick from the registry.
@@ -92,6 +115,17 @@ Other floating screens use `q` to close; some add `r` (refresh) or `i`
 
 :ScaffoldTest                                                 *:ScaffoldTest*
   Run the project's test command.
+
+:ScaffoldTestExplorer                                 *:ScaffoldTestExplorer*
+  Discover test files and pick either "Run all tests" or one test file.
+
+:ScaffoldDebug                                               *:ScaffoldDebug*
+  Run the current project in a supported CLI debugger in a terminal buffer.
+  See |scaffold-ide-workflows|.
+
+:ScaffoldFormat                                             *:ScaffoldFormat*
+  Format the current file with the detected formatter. Unsaved buffers are
+  not overwritten.
 
 :ScaffoldRun                                                   *:ScaffoldRun*
   Run the project.
@@ -215,7 +249,14 @@ Templates are plain Lua tables. Built-in ids:
 `cpp-qt` asks for a UI toolkit: `widgets` (Qt Widgets) or `qml` (Qt Quick).
 `python-uv` asks for a project kind: `cli` or `fastapi`; it manages the
 virtualenv with `uv sync` and generates a root `main.py` that imports the
-generated package.
+generated package. Java Maven/Gradle/plain templates ask for a required Java
+package name (`options.package` in the API) and use it for source paths,
+package declarations, Maven `groupId`/`mainClass`, Gradle `group`/`mainClass`,
+and plain Java commands. Maven/Gradle templates use the standard layout
+expected by IntelliJ IDEA: `src/main/java`, `src/main/resources`,
+`src/test/java`, `src/test/resources` (resource dirs kept with `.gitkeep`),
+`.editorconfig`, clean `.gitignore` metadata entries, and README hints.
+`java-maven` configures `maven-compiler-plugin` with the selected release.
 
 Template fields: `id`, `name`, `language`, optional `version`, `description`,
 `files`, `commands`, `install_commands`, `options`, `build_systems`,
@@ -230,7 +271,8 @@ String variables use `{{name}}`. Available names include `project_name`,
 `project_slug`, `project_module`, `project_path`, `selected_language`,
 `selected_runtime`, `selected_build_system`, `selected_package_manager`,
 `template_id`, `year`, `date`, `author`, every option name, and every option
-prefixed with `selected_`.
+prefixed with `selected_`. A `package` option also provides `package_path`
+(dots replaced with `/`) for source directory paths.
 
 Options: >lua
   options = {
@@ -296,6 +338,12 @@ Long-running commands use native terminal buffers and can be cancelled with
 always asks. If a CMake project has no `build/` directory, the first Build
 configures with CMake and asks you to Build again to compile.
 
+Dependency workflows add a command only when its executable is on `PATH`. If a
+required tool such as `mvn` or `gradle` is missing, the plan lists it under
+missing tools and install returns `missing required tool(s): ...` instead of
+prompting and failing; use `:ScaffoldInstall <tool>` first. Process helpers also
+report `command not found: <tool>` for any other missing executable.
+
 Python / uv environments                                 *scaffold-python-env*
 
 For Python projects Scaffold resolves an interpreter in this order:
@@ -326,8 +374,125 @@ basedpyright also honors `[tool.pyright]` in `pyproject.toml`.
 `python_env(path)` returns `{ root, venv, python, uv, uv_available }`;
 `python_path(path)` returns only the interpreter.
 
+Java / JDTLS                                              *scaffold-java-lsp*
+
+Java Maven/Gradle templates generate the standard layout used by IntelliJ
+IDEA, including `src/main/resources` and `src/test/resources`. To opt in to
+jdtls with Neovim 0.11+ LSP, build a config with `java_lsp_config`. Scaffold
+never starts or enables an LSP client itself: >lua
+  local scaffold = require("scaffold")
+  vim.lsp.config("jdtls", scaffold.java_lsp_config())
+  vim.lsp.enable("jdtls")
+<
+`java_lsp_config([path], [opts])` returns a table with `filetypes = { "java" }`,
+Maven/Gradle `root_markers` (`pom.xml`, `build.gradle`, `build.gradle.kts`,
+`settings.gradle`, `settings.gradle.kts`, `.git`), and jdtls settings for
+automatic build configuration updates, null analysis, signature help, and
+FernFlower decompilation. Maven or Gradle importing is enabled only when the
+project root has `pom.xml` or `build.gradle`/`build.gradle.kts`; plain Java
+projects get `java.project.sourcePaths = { "src" }` and
+`java.project.outputPath = "out"`. This gives IDE-like completion,
+diagnostics, navigation, and imports, and user settings take precedence over
+defaults. The launcher is `jdtls -data <workspace>` with a stable per-project
+workspace under `stdpath("cache")/scaffold/jdtls/`. Options: `cmd` overrides the
+launcher argv (`-data <workspace>` is appended unless present); `workspace` sets
+the data directory; `settings` merges extra settings. `java_lsp_workspace(path)`
+returns the workspace path without creating it. If `jdtls` is missing, install
+it with `:ScaffoldInstall jdtls` or pass `opts.cmd`.
+
+For an existing jdtls configuration, `java_lsp_before_init(_, config)` merges
+the same settings. Keep `settings = {}` in the config on Neovim 0.11: >lua
+  vim.lsp.config("jdtls", {
+    cmd = { "jdtls" },
+    settings = {},
+    before_init = require("scaffold").java_lsp_before_init,
+  })
+<
 ==============================================================================
-8. EXTENDING SCAFFOLD                                       *scaffold-extending*
+8. CODE GENERATION                                         *scaffold-codegen*
+
+`:ScaffoldNew [language] [kind] [name]` creates a single source item for any
+built-in language. With no arguments it detects the language from the current
+buffer/project and prompts for the kind and name. >vim
+  :ScaffoldNew
+  :ScaffoldNew java class myapp.Greeter
+  :ScaffoldNew python class models.User
+  :ScaffoldNew lua module myplugin.utils
+  :ScaffoldNew rust struct User
+  :ScaffoldNew cpp class app::Widget
+<
+Kinds by language:
+  C           header, source
+  C++         class, struct, interface, enum, header, source
+  Java        package, class, interface, enum, record, annotation, test
+  JavaScript  module, class, function, test
+  TypeScript  module, class, interface, type, test
+  Bun         module, class, interface, test
+  Python      package, module, class, test
+  Lua         module, test
+  Rust        module, struct, enum, trait, test
+  PHP         class, interface, enum, trait, test
+  Dart        class, enum, mixin, test
+
+Layouts follow the generated templates: C/C++ use `include/` and `src/`;
+Java uses `src/main/java` and `src/test/java` (plain Java uses `src`); JS/TS/
+Bun use `src/` and `test/`; Python uses `src/` when present and `tests/`; Lua
+uses `lua/` or `src/` and `tests/`/`spec/`; Rust uses `src/` and `tests/`; PHP
+uses PSR-4 `src/`/`tests/` from `composer.json`; Dart uses `lib/`/`bin/` and
+`test/`. Existing files are never overwritten unless the API receives
+`overwrite = true`; generated files open in the editor.
+
+Java: prompts for the package name for types (prefilled from the current
+buffer directory); qualified names skip that prompt. `package` creates the
+matching directory (`package_info = true` adds `package-info.java`). Types are
+`public` unless `public = false`; `test` writes a JUnit 5 test under the test
+source root (Maven/Gradle include JUnit 5; plain Java needs test setup).
+
+C++: `include/<single-dir>` is used for headers when an include layout exists,
+otherwise `src`; sources go to `src` (or `source`). `app::Widget` adds a
+namespace block. `class`/`struct` write a header and `.cpp` unless
+`header_only = true`; `interface` writes a virtual destructor, deleted
+copy/move, and a protected constructor; `enum` is scoped unless
+`scoped = false`. Add new `.cpp` files to explicit CMake targets.
+
+Generator options: `path`, `root`, `source_root`, `test_source_root`,
+`source_dir`, `header_dir`, `header_ext`, `source_ext`, `package`,
+`package_info`, `public`, `namespace`, `header_only`, `scoped`, `overwrite`.
+
+==============================================================================
+9. IDE WORKFLOWS                                      *scaffold-ide-workflows*
+
+`:ScaffoldTestExplorer` discovers test files and offers "Run all tests" plus
+one entry per discovered test file. `:ScaffoldTest` still runs the normal
+project test command. Per-file commands use the language's test runner:
+Maven `-Dtest=`, Gradle `--tests`, pytest/unittest, `node --test`, `bun test`,
+local `tsx --test`, `cargo test --test`, PHPUnit, `dart`/`flutter test`, Lua
+scripts/busted/headless `nvim`, and `ctest -R` where available.
+
+`:ScaffoldDebug` runs an interactive CLI debugger in a terminal buffer:
+  - C/C++   `gdb` or `lldb` on the built executable
+  - Rust    `rust-gdb`, `gdb`, or `lldb` on `target/debug/...`
+  - Java    `jdb` on compiled classes (run Build first; `opts.main_class`
+            overrides the template default)
+  - Python  `pdb` mapped from the project run command
+  - JS/TS   `node inspect` on the entry script (TypeScript needs `dist/` output)
+  - PHP     `phpdbg`
+Lua and Dart report that an editor/DAP debugger is needed instead of running
+the wrong thing. No debugger is installed automatically.
+
+`:ScaffoldFormat` formats the current file when a formatter is available:
+`clang-format` (C/C++/Java fallback), `google-java-format` (Java), local
+`prettier` (JS/TS/Bun), `ruff`/`black` (Python), `stylua` (Lua), `rustfmt`
+(Rust), `php-cs-fixer`/`phpcbf` (PHP), and `dart format`. The buffer is only
+reloaded when it is unmodified.
+
+`scaffold.lsp_config(language, path, opts)` returns opt-in LSP config tables
+(`filetypes`, `root_markers`, `cmd`, `settings`) for all built-in languages;
+Java delegates to `java_lsp_config`. Scaffold never starts or enables a server
+itself; wire it into `vim.lsp.config(server, ...)`/`vim.lsp.enable(server)`.
+
+==============================================================================
+10. EXTENDING SCAFFOLD                                      *scaffold-extending*
 
 Register a language before registering templates that use it. >lua
   require("scaffold").register_language("rust", {
@@ -360,7 +525,7 @@ Languages never require core changes. Definitions accept `name`,
 dependency checks.
 
 ==============================================================================
-9. LUA API                                                     *scaffold-api*
+11. LUA API                                                    *scaffold-api*
 
 All functions are on `require("scaffold")`. Errors are usually returned as
 `nil, message` (sometimes with a third metadata table).
@@ -394,6 +559,59 @@ Pyright/basedpyright. It sets `config.settings.python.pythonPath` from the
 project virtualenv and adds `<project>/src` to `python.analysis.extraPaths`
 and `basedpyright.analysis.extraPaths` when it exists. Scaffold does not start
 or configure LSP clients.
+
+                                                  *scaffold.java_lsp_config()*
+`java_lsp_config([path], [opts])` — returns an opt-in `vim.lsp.config("jdtls",
+...)` table with Java filetypes, Maven/Gradle root markers, jdtls settings, and
+a `cmd` function that starts `jdtls -data <per-project workspace>`. `opts`:
+`cmd`, `workspace`, `settings`. Does not start jdtls. Returns `nil, message` if
+`opts` is invalid.
+
+                                              *scaffold.java_lsp_before_init()*
+`java_lsp_before_init(_, config)` — opt-in `before_init` hook that merges the
+JDTLS settings from `java_lsp_config` into an existing config table.
+
+                                                *scaffold.java_lsp_workspace()*
+`java_lsp_workspace(path)` — stable per-project jdtls workspace path under
+`stdpath("cache")/scaffold/jdtls/`; nothing is created.
+
+                                              *scaffold.generator_kinds()*
+`generator_kinds(language)` — list code-item kinds for `"java"` or `"cpp"`.
+
+                                                    *scaffold.plan_item()*
+`plan_item(language, kind, name, [opts])` — validate a code item for any
+built-in generator language and return its plan (`files`, `root`, target
+paths) without writing. Existing targets are rejected unless
+`opts.overwrite = true`. Returns `nil, message` on invalid input. See
+|scaffold-codegen| for kinds and options.
+
+                                                *scaffold.generate_item()*
+`generate_item(language, kind, name, [opts])` — write a code item for any
+built-in generator language (package, module, class, interface, enum,
+record, annotation, function, type, struct, trait, mixin, test, header, or
+source) and return metadata (`language`, `kind`, `name`, `root`, `directory`,
+`path`, `files`). Existing files are never overwritten unless
+`opts.overwrite = true`. Returns `nil, message` on failure.
+
+                                                       *scaffold.find_tests()*
+`find_tests([opts])` — discover test files for the current project; returns a
+list of `{ path, relative, name, language }` records. `opts.project` overrides
+the project, `opts.limit` and `opts.max_depth` bound discovery.
+
+                                                     *scaffold.debug_command()*
+`debug_command([opts])` — resolve the CLI debugger command for the current
+project and return `{ argv, cwd, ... }` without starting it. Options:
+`project`, `debugger`, `args`, `main_class` (Java).
+
+                                                      *scaffold.format_file()*
+`format_file([opts])` — format a file with the detected formatter and return
+`true, spec` or `nil, message`. Options: `file`, `project`, `timeout`.
+
+                                                       *scaffold.lsp_config()*
+`lsp_config(language, [path], [opts])` — opt-in LSP config table for any
+built-in language with `filetypes`, `root_markers`, detected `cmd`, and
+`settings`; Java delegates to `java_lsp_config`. Options: `cmd`, `settings`,
+`root_markers`. Never starts or enables a server. `opts` may replace `path`.
 
                                                 *scaffold.get_current_project()*
 `get_current_project()` — registered parent of the buffer/cwd, or a detected
@@ -454,12 +672,13 @@ project record (`detected = true`).
 `project_updated`, `job_started`, and `job_exited`.
 
 ==============================================================================
-10. SECURITY                                              *scaffold-security*
+12. SECURITY                                              *scaffold-security*
 
   - argv arrays only; no shell interpolation or string concatenation.
   - project names, destinations, template paths, and commands are validated.
   - template path traversal and absolute paths are rejected.
-  - project creation never overwrites existing files.
+  - project creation and code generation never overwrite existing files
+    (unless the generator API explicitly receives `overwrite = true`).
   - unregistering and pruning never delete project files.
   - `.scaffold.lua` requires per-session approval and runs with restricted globals.
   - external templates run with restricted globals but are trusted local code.
@@ -469,7 +688,7 @@ project record (`detected = true`).
   - no daemon, watcher, polling, or automatic indexing.
 
 ==============================================================================
-11. HEALTH CHECK                                           *scaffold-health*
+13. HEALTH CHECK                                           *scaffold-health*
 
 `:checkhealth scaffold` reports Neovim version, registry readability and schema,
 missing project paths, projects directory, template and language counts,
@@ -477,7 +696,7 @@ external template directory, `git`, package manager support, and common runtime
 availability. It does not execute version checks or start language servers.
 
 ==============================================================================
-12. TESTING                                               *scaffold-testing*
+14. TESTING                                               *scaffold-testing*
 
 The suite is dependency-free and runs in a clean Neovim:
 
@@ -495,7 +714,7 @@ without executing; see CONTRIBUTING.md for the optional real-toolchain smoke
 test.
 
 ==============================================================================
-13. LIMITATIONS                                         *scaffold-limitations*
+15. LIMITATIONS                                         *scaffold-limitations*
 
   - Neovim 0.11+ required.
   - Installation supports pacman and apt only, with explicit package mappings.
@@ -503,9 +722,11 @@ test.
   - The built-in set covers 25 templates. Hono, Flask, Django, Spring Boot,
     Laravel, and other framework scaffolds are available through the extension
     API, not as built-ins.
-  - Java Maven/Gradle templates require existing `mvn`/`gradle`; `php-cli`
-    needs `php` and `composer`; Dart templates need `dart` (and `flutter` for
-    `dart-flutter`).
+  - Java Maven/Gradle templates generate IntelliJ-style Maven/Gradle layouts
+    and require existing `mvn`/`gradle`; `php-cli` needs `php` and `composer`;
+    Dart templates need `dart` (and `flutter` for `dart-flutter`). C++ code
+    generation writes new files only; add generated `.cpp` files to CMake
+    targets whose `CMakeLists.txt` lists sources explicitly.
   - Runtime version extraction is heuristic.
   - Detection is bounded to the directory, its parents, and common `src/`
     source hints; it does not walk whole repositories. Only registered
@@ -514,8 +735,15 @@ test.
     active after registering `go` through the extension API).
   - `.scaffold.lua` approval is per Neovim session.
   - Linux is the supported target; Windows package management is not handled.
-  - Scaffold does not configure LSP clients, formatters, or debuggers.
-  - A language server keeps the interpreter it chose at startup; run
-    `:LspRestart` after the project `.venv` changes.
+  - Scaffold does not auto-start or manage LSP clients, formatters, or
+    debuggers. Opt-in helpers (`python_lsp_before_init`, `java_lsp_config`,
+    `java_lsp_before_init`) only build configuration that you wire into
+    `vim.lsp.config()`/`vim.lsp.enable()`. CLI debug/format use existing tools
+    on PATH; Lua and Dart still need an editor DAP client for debugging.
+  - Code generators write new files only; declare new Rust/Python/PHP/Dart/Lua
+    modules in exports/imports as needed. Per-file TypeScript tests require
+    local `tsx`; plain Java tests require JUnit setup.
+  - A language server keeps its binary/interpreter from startup; run
+    `:LspRestart` after changing `.venv` or the server command.
 
  vim:tw=78:ts=8:noet:ft=help:norl:

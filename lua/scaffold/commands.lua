@@ -111,6 +111,109 @@ function M.register()
     desc = "Scaffold: create a new project",
   })
 
+  command("ScaffoldNew", function(args)
+    local ui = require_ui()
+    if not ui then
+      return
+    end
+    local generator = require("scaffold.core.generator")
+    local utils = require("scaffold.utils")
+    local fargs = args.fargs or {}
+
+    local function is_language(value)
+      return utils.tbl_contains(generator.languages(), value)
+    end
+    local function is_kind(value)
+      for _, language in ipairs(generator.languages()) do
+        if utils.tbl_contains(generator.kinds(language), value) then
+          return true
+        end
+      end
+      return false
+    end
+
+    if #fargs > 3 then
+      notify_error("usage: :ScaffoldNew [language] [kind] [name]")
+      return
+    end
+    local opts = {}
+    if #fargs == 3 then
+      if not is_language(fargs[1]) then
+        notify_error("language must be one of: " .. table.concat(generator.languages(), ", "))
+        return
+      end
+      opts.language = fargs[1]
+      opts.kind = fargs[2]
+      opts.name = fargs[3]
+    elseif #fargs == 2 then
+      if is_language(fargs[1]) then
+        opts.language = fargs[1]
+        opts.kind = fargs[2]
+      else
+        opts.kind = fargs[1]
+        opts.name = fargs[2]
+      end
+    elseif #fargs == 1 then
+      if is_language(fargs[1]) then
+        opts.language = fargs[1]
+      elseif is_kind(fargs[1]) then
+        opts.kind = fargs[1]
+      else
+        notify_error("unknown code kind '" .. fargs[1] .. "'. Use :ScaffoldNew for the picker.")
+        return
+      end
+    end
+    ui.generate(opts)
+  end, {
+    nargs = "*",
+    desc = "Scaffold: generate a new code item for any built-in language",
+    complete = function(arglead, cmdline)
+      local generator = require("scaffold.core.generator")
+      local languages = generator.languages()
+      local function all_kinds()
+        local kinds, seen = {}, {}
+        for _, language in ipairs(languages) do
+          for _, kind in ipairs(generator.kinds(language)) do
+            if not seen[kind] then
+              seen[kind] = true
+              kinds[#kinds + 1] = kind
+            end
+          end
+        end
+        return kinds
+      end
+      local function is_language(value)
+        for _, language in ipairs(languages) do
+          if language == value then
+            return true
+          end
+        end
+        return false
+      end
+
+      local trimmed = cmdline:gsub("%s+$", "")
+      local words = vim.split(trimmed, "%s+", { plain = true, trimempty = true }) or {}
+      local ends_with_space = cmdline:match("%s$") ~= nil
+      local arg_index = ends_with_space and (#words + 1) or #words
+      local candidates = {}
+      if arg_index <= 2 then
+        candidates = all_kinds()
+        for _, language in ipairs(languages) do
+          candidates[#candidates + 1] = language
+        end
+      elseif arg_index == 3 and is_language(words[2]) then
+        candidates = generator.kinds(words[2])
+      end
+      local matches = {}
+      for _, value in ipairs(candidates) do
+        if value:sub(1, #arglead) == arglead then
+          matches[#matches + 1] = value
+        end
+      end
+      return matches
+    end,
+  })
+
   command("ScaffoldOpen", function(args)
     local scaffold = require_scaffold()
     if not scaffold then
@@ -203,6 +306,38 @@ function M.register()
       desc = "Scaffold: " .. current_kind:lower() .. " the current project",
     })
   end
+
+  command("ScaffoldTestExplorer", function()
+    local ui = require_ui()
+    if ui then
+      ui.test_explorer()
+    end
+  end, {
+    nargs = 0,
+    desc = "Scaffold: discover and run individual test files",
+  })
+
+  command("ScaffoldDebug", function()
+    local scaffold = require_scaffold()
+    if not scaffold then
+      return
+    end
+    require("scaffold.managers.debug").execute({})
+  end, {
+    nargs = 0,
+    desc = "Scaffold: run the current project in a CLI debugger",
+  })
+
+  command("ScaffoldFormat", function()
+    local scaffold = require_scaffold()
+    if not scaffold then
+      return
+    end
+    require("scaffold.managers.format").execute({})
+  end, {
+    nargs = 0,
+    desc = "Scaffold: format the current file with an available formatter",
+  })
 
   command("ScaffoldTools", function(args)
     local scaffold = require_scaffold()
